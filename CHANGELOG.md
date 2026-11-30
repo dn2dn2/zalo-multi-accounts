@@ -3,6 +3,16 @@
 Mọi thay đổi đáng chú ý của **Chat Workspace Pro** (trước đây là Zalo Multi-Workspace Pro) được ghi tại đây.
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/).
 
+## [1.4.0] - 2026-11-30
+
+### Thêm mới
+- **Chọn nơi lưu file tải từ đoạn chat** (Cài đặt › Chung › Tải file từ đoạn chat):
+  - **Hỏi nơi lưu mỗi lần tải** (mặc định): hộp thoại "Lưu thành" của Windows, nhớ thư mục chọn lần trước.
+  - **Tự lưu vào thư mục** đã chọn, có thể tách thư mục con theo từng tài khoản.
+  - Trùng tên tự thêm số (vd `BanVe (1).pdf`), không ghi đè file cũ.
+- Tải xong có **thông báo ở góc màn hình** kèm nút **Mở file** / **Mở thư mục**; tải lỗi hoặc bị hủy cũng được báo.
+- Áp dụng cho mọi nền tảng: Zalo, Telegram, WhatsApp, Messenger.
+
 ## [1.3.0] - 2026-11-13
 
 ### Thêm mới
@@ -156,6 +166,7 @@ Phiên bản phát hành đầu tiên dưới tên **Chat Workspace Pro**.
 - Quản lý nhiều tài khoản Zalo, mỗi tài khoản có dữ liệu đăng nhập và proxy riêng.
 - Tin nhắn mẫu, ghi chú khách hàng, khóa ứng dụng bằng mã PIN, sao lưu và khôi phục dữ liệu.
 
+[1.4.0]: https://github.com/dn2dn2/zalo-multi-accounts/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/dn2dn2/zalo-multi-accounts/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/dn2dn2/zalo-multi-accounts/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/dn2dn2/zalo-multi-accounts/compare/v1.1.0...v1.1.1
