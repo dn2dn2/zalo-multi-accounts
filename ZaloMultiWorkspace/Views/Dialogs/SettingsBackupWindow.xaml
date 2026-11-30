@@ -230,6 +230,43 @@
                         </DockPanel>
                     </Border>
 
+                    <TextBlock Text="TẢI FILE TỪ ĐOẠN CHAT" Style="{StaticResource SectionTitle}" Margin="0,18,0,10"/>
+                    <StackPanel Margin="0,0,0,4">
+                        <RadioButton x:Name="DownloadAskRadio" GroupName="DownloadMode" Content="Hỏi nơi lưu mỗi lần tải" Margin="0,0,0,6"
+                                     Foreground="{DynamicResource Brush.Text.Primary}" Checked="DownloadMode_Changed"/>
+                        <RadioButton x:Name="DownloadFolderRadio" GroupName="DownloadMode" Content="Tự lưu vào thư mục:"
+                                     Foreground="{DynamicResource Brush.Text.Primary}" Checked="DownloadMode_Changed"/>
+                    </StackPanel>
+                    <StackPanel x:Name="DownloadFolderPanel" Margin="22,0,0,0">
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="Chọn…" Width="70" Height="30" Click="ChooseDownloadFolder_Click" AutomationProperties.Name="Chọn thư mục lưu file tải về"/>
+                                    <Button Content="&#xE8DA;" FontFamily="{StaticResource IconFont}" FontSize="14" Padding="0" Width="32" Height="30" Margin="6,0,0,0"
+                                            Click="OpenDownloadFolder_Click" ToolTip="Mở thư mục" AutomationProperties.Name="Mở thư mục lưu file tải về"/>
+                                </StackPanel>
+                                <TextBlock Text="&#xE896;" Style="{StaticResource RowIcon}"/>
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="Thư mục lưu file" Style="{StaticResource RowTitle}"/>
+                                    <TextBlock x:Name="DownloadFolderText" Style="{StaticResource RowHint}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource SettingRow}" BorderThickness="0">
+                            <DockPanel>
+                                <CheckBox x:Name="DownloadSubfolderSwitch" DockPanel.Dock="Right" Style="{StaticResource SwitchStyle}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="Tách thư mục theo tài khoản"/>
+                                <TextBlock Text="&#xE8B7;" Style="{StaticResource RowIcon}"/>
+                                <StackPanel>
+                                    <TextBlock Text="Tách thư mục theo tài khoản" Style="{StaticResource RowTitle}"/>
+                                    <TextBlock Text="Mỗi tài khoản một thư mục con, vd ...\Zalo-Nhất Nguyễn\" Style="{StaticResource RowHint}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource RowHint}" Margin="0,4,0,0"
+                               Text="Tải xong có thông báo ở góc màn hình kèm nút Mở file / Mở thư mục. Trùng tên sẽ tự thêm số, không ghi đè."/>
+
                     <TextBlock Text="PHÍM TẮT" Style="{StaticResource SectionTitle}" Margin="0,18,0,4"/>
                     <TextBlock Style="{StaticResource RowHint}" Margin="0,0,0,6"
                                Text="Bấm vào ô rồi nhấn tổ hợp phím mới. Esc để hủy, Backspace để tắt phím tắt. Phím toàn hệ thống dùng được cả khi ứng dụng ẩn dưới khay."/>

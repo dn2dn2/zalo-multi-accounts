@@ -27,10 +27,19 @@ namespace ZaloMultiWorkspace.Views.Dialogs
 
         private MainWindow? HostWindow => Owner as MainWindow;
 
+        private string _downloadFolder = string.Empty;
+
         private void InitCaptureAndHotkeys()
         {
             _screenshotFolder = _settings.ScreenshotFolder;
             UpdateScreenshotFolderText();
+
+            // Tải file
+            _downloadFolder = _settings.DownloadFolder;
+            UpdateDownloadFolderText();
+            DownloadSubfolderSwitch.IsChecked = _settings.DownloadSubfolderPerAccount;
+            (_settings.AskWhereToSaveDownloads ? DownloadAskRadio : DownloadFolderRadio).IsChecked = true;
+            UpdateDownloadPanel();
 
             foreach (var info in HotkeyDefaults.All)
             {
@@ -251,7 +260,53 @@ namespace ZaloMultiWorkspace.Views.Dialogs
             }
             _settings.Hotkeys = dict;
             _settings.ScreenshotFolder = _screenshotFolder;
+            _settings.AskWhereToSaveDownloads = DownloadAskRadio.IsChecked == true;
+            _settings.DownloadFolder = _downloadFolder;
+            _settings.DownloadSubfolderPerAccount = DownloadSubfolderSwitch.IsChecked == true;
             return true;
+        }
+
+        // --- Tải file ---
+        private void DownloadMode_Changed(object sender, RoutedEventArgs e) => UpdateDownloadPanel();
+
+        private void UpdateDownloadPanel()
+        {
+            if (DownloadFolderPanel == null || DownloadAskRadio == null)
+                return;
+            DownloadFolderPanel.IsEnabled = DownloadFolderRadio.IsChecked == true;
+            DownloadFolderPanel.Opacity = DownloadFolderPanel.IsEnabled ? 1 : 0.5;
+        }
+
+        private void UpdateDownloadFolderText()
+        {
+            DownloadFolderText.Text = new AppSettings { DownloadFolder = _downloadFolder }.GetDownloadFolder();
+            DownloadFolderText.ToolTip = DownloadFolderText.Text;
+        }
+
+        private void ChooseDownloadFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var current = new AppSettings { DownloadFolder = _downloadFolder }.GetDownloadFolder();
+            var dlg = new Microsoft.Win32.OpenFolderDialog
+            {
+                Title = "Chọn thư mục lưu file tải từ đoạn chat",
+                InitialDirectory = Directory.Exists(current) ? current : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+            };
+            if (dlg.ShowDialog(this) == true)
+            {
+                _downloadFolder = dlg.FolderName;
+                UpdateDownloadFolderText();
+            }
+        }
+
+        private void OpenDownloadFolder_Click(object sender, RoutedEventArgs e)
+        {
+            var folder = new AppSettings { DownloadFolder = _downloadFolder }.GetDownloadFolder();
+            try
+            {
+                Directory.CreateDirectory(folder);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+            }
+            catch { }
         }
 
         // --- Thư mục lưu ảnh ---

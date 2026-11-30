@@ -16,7 +16,12 @@ using ZaloMultiWorkspace.Models;
 namespace ZaloMultiWorkspace.Views
 {
     /// <summary>Yêu cầu hiện một thông báo tin nhắn</summary>
-    public sealed record ToastRequest(ZaloAccountProfile Profile, string Sender, string Body, string? AvatarUrl, bool HideContent, bool IsTest = false);
+    public sealed record ToastRequest(ZaloAccountProfile Profile, string Sender, string Body, string? AvatarUrl, bool HideContent, bool IsTest = false,
+        string? FilePath = null, bool IsError = false)
+    {
+        /// <summary>Thẻ báo tải file (có nút Mở file / Mở thư mục)</summary>
+        public bool IsFile => FilePath != null;
+    }
 
     /// <summary>
     /// Thông báo tin nhắn kiểu Zalo PC ở góc phải dưới màn hình: avatar người gửi, tên in đậm, nội dung, tài khoản nhận.
@@ -111,7 +116,7 @@ namespace ZaloMultiWorkspace.Views
             card.Root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
             StartCountdown(card, Lifetime);
 
-            if (!req.HideContent)
+            if (!req.HideContent && !req.IsFile)
             {
                 // Avatar: lấy từ trang chat (đã gửi trước) hoặc tải qua proxy của tài khoản
                 if (_recentAvatars.TryGetValue(Key(req.Profile.Id, req.Sender), out var recent) && DateTime.Now - recent.At < TimeSpan.FromSeconds(30))
@@ -139,7 +144,7 @@ namespace ZaloMultiWorkspace.Views
             _recentAvatars[key] = (image, DateTime.Now);
             foreach (var old in _recentAvatars.Where(kv => DateTime.Now - kv.Value.At > TimeSpan.FromMinutes(2)).Select(kv => kv.Key).ToList())
                 _recentAvatars.Remove(old);
-            foreach (var card in _cards.Where(c => !c.Request.HideContent && Key(c.Request.Profile.Id, c.Request.Sender) == key))
+            foreach (var card in _cards.Where(c => !c.Request.HideContent && !c.Request.IsFile && Key(c.Request.Profile.Id, c.Request.Sender) == key))
                 SetAvatar(card, image);
         }
 
@@ -191,6 +196,15 @@ namespace ZaloMultiWorkspace.Views
                 }
             };
             badge.SetResourceReference(Border.BorderBrushProperty, "Brush.Bg.Panel");
+            if (req.IsFile)
+            {
+                // Thẻ tải file: icon tài liệu trên nền xanh lá (xong) hoặc đỏ (lỗi)
+                circle.Fill = (Brush)new BrushConverter().ConvertFromString(req.IsError ? "#DC2626" : "#16A34A")!;
+                initials.Text = req.IsError ? "\uE783" : "\uE8A5";
+                initials.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+                initials.FontWeight = FontWeights.Normal;
+                initials.FontSize = 18;
+            }
             avatarGrid.Children.Add(circle);
             avatarGrid.Children.Add(initials);
             avatarGrid.Children.Add(badge);
@@ -214,6 +228,13 @@ namespace ZaloMultiWorkspace.Views
             texts.Children.Add(nameText);
             texts.Children.Add(bodyText);
             texts.Children.Add(accountText);
+            if (req.IsFile && !req.IsError && !string.IsNullOrEmpty(req.FilePath))
+            {
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+                actions.Children.Add(ActionButton("Mở file", () => OpenPath(req.FilePath!, selectInFolder: false)));
+                actions.Children.Add(ActionButton("Mở thư mục", () => OpenPath(req.FilePath!, selectInFolder: true)));
+                texts.Children.Add(actions);
+            }
 
             var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -302,6 +323,47 @@ namespace ZaloMultiWorkspace.Views
             };
             root.MouseLeave += (s, e) => { if (!card.Closing) StartCountdown(card, AfterHover); };
             return card;
+        }
+
+        /// <summary>Nút nhỏ trên thẻ tải file</summary>
+        private static Button ActionButton(string text, Action onClick)
+        {
+            var t = new ControlTemplate(typeof(Button));
+            var bd = new FrameworkElementFactory(typeof(Border), "bd");
+            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+            bd.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            bd.SetResourceReference(Border.BorderBrushProperty, "Brush.Border.Control");
+            bd.SetResourceReference(Border.BackgroundProperty, "Brush.Bg.Control");
+            bd.SetValue(Border.PaddingProperty, new Thickness(10, 3, 10, 4));
+            var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+            cp.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            bd.AppendChild(cp);
+            t.VisualTree = bd;
+            var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            hover.Setters.Add(new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0x00, 0x68, 0xFF)), "bd"));
+            t.Triggers.Add(hover);
+
+            var b = new Button { Content = text, FontSize = 12, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand, Focusable = false, Template = t };
+            b.SetResourceReference(Control.ForegroundProperty, "Brush.Text.Primary");
+            b.Click += (s, e) => { e.Handled = true; onClick(); };
+            System.Windows.Automation.AutomationProperties.SetName(b, text);
+            return b;
+        }
+
+        /// <summary>Mở file, hoặc mở thư mục và chọn sẵn file đó</summary>
+        public static void OpenPath(string path, bool selectInFolder)
+        {
+            try
+            {
+                if (selectInFolder)
+                    System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
+                else
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+            }
+            catch
+            {
+                // File đã bị xóa/đổi tên -> bỏ qua
+            }
         }
 
         private static ControlTemplate CloseButtonTemplate()

@@ -32,6 +32,14 @@ namespace ZaloMultiWorkspace.Services
         public event Action<ZaloAccountProfile, int>? OnUnreadCountChanged;
         /// <summary>Tin nhắn mới: tài khoản, người gửi, nội dung, địa chỉ ảnh avatar (có thể rỗng)</summary>
         public event Action<ZaloAccountProfile, string, string, string?>? OnNewMessageNotification;
+        /// <summary>
+        /// Chọn nơi lưu file tải từ đoạn chat: trả về đường dẫn đầy đủ, hoặc null để hủy tải.
+        /// (tài khoản, tên file gợi ý)
+        /// </summary>
+        public Func<ZaloAccountProfile, string, string?>? DownloadPathResolver { get; set; }
+        /// <summary>Tải file xong/lỗi: tài khoản, đường dẫn file, thành công?, số byte</summary>
+        public event Action<ZaloAccountProfile, string, bool, long>? OnDownloadFinished;
+
         /// <summary>Trang chat gửi ảnh avatar (data URL) của người gửi sau thông báo</summary>
         public event Action<ZaloAccountProfile, string, string>? OnNotificationAvatar;
         public event Action<ZaloAccountProfile, string>? OnShortcutTriggered;
@@ -242,6 +250,49 @@ namespace ZaloMultiWorkspace.Services
             };
         }
 
+        private void HandleDownloadStarting(ZaloAccountProfile profile, CoreWebView2DownloadStartingEventArgs args)
+        {
+            if (DownloadPathResolver == null)
+                return; // giữ cách tải mặc định của WebView2
+            var deferral = args.GetDeferral();
+            // Mở hộp thoại sau khi trả quyền điều khiển cho WebView2 (không chặn luồng sự kiện)
+            Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    string suggested = Path.GetFileName(args.ResultFilePath);
+                    if (string.IsNullOrWhiteSpace(suggested))
+                        suggested = "tep-tai-ve";
+                    string? path = DownloadPathResolver(profile, suggested);
+                    if (string.IsNullOrEmpty(path))
+                    {
+                        args.Cancel = true;
+                        return;
+                    }
+                    args.ResultFilePath = path;
+                    args.Handled = true; // không hiện khung tải nhỏ của Edge; ứng dụng tự báo khi xong
+                    var op = args.DownloadOperation;
+                    op.StateChanged += (s, e) =>
+                    {
+                        if (op.State == CoreWebView2DownloadState.InProgress)
+                            return;
+                        bool ok = op.State == CoreWebView2DownloadState.Completed;
+                        long bytes = ok ? (long)op.BytesReceived : 0;
+                        Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                            OnDownloadFinished?.Invoke(profile, op.ResultFilePath, ok, bytes)));
+                    };
+                }
+                catch
+                {
+                    // Lỗi khi chọn nơi lưu -> để WebView2 tải theo mặc định
+                }
+                finally
+                {
+                    deferral.Complete();
+                }
+            }));
+        }
+
         private static void OpenInDefaultBrowser(Uri uri)
         {
             try
@@ -370,6 +421,9 @@ namespace ZaloMultiWorkspace.Services
                         args.Response.Password = profile.ProxyPass ?? string.Empty;
                     };
                 }
+
+                // Tải file từ đoạn chat: tự chọn nơi lưu (hỏi hoặc thư mục cố định), ẩn khung tải của Edge
+                webView.CoreWebView2.DownloadStarting += (sender, args) => HandleDownloadStarting(profile, args);
 
                 // Link mở cửa sổ mới (link trong tin nhắn): mở bằng trình duyệt mặc định của Windows
                 AttachExternalLinkHandler(webView, env, new Uri(profile.PlatformUrl).Host);
