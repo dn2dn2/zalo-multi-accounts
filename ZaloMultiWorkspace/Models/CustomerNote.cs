@@ -123,6 +123,21 @@ namespace ZaloMultiWorkspace.Models
         // --- Phím tắt & chụp màn hình ---
         /// <summary>Phím tắt người dùng đã đổi: khóa = tên HotkeyAction, giá trị "" = đã tắt. Thiếu khóa = dùng mặc định.</summary>
         public Dictionary<string, string> Hotkeys { get; set; } = new();
+        // --- Tải file từ đoạn chat ---
+        /// <summary>true = hỏi nơi lưu mỗi lần tải (mặc định); false = tự lưu vào DownloadFolder</summary>
+        public bool AskWhereToSaveDownloads { get; set; } = true;
+        /// <summary>Thư mục lưu file tải về khi không hỏi (rỗng = thư mục Downloads của Windows)</summary>
+        public string DownloadFolder { get; set; } = string.Empty;
+        /// <summary>Tách thư mục con theo tên tài khoản (vd ...\Zalo-Nhất Nguyễn\)</summary>
+        public bool DownloadSubfolderPerAccount { get; set; } = false;
+        /// <summary>Thư mục chọn lần trước trong hộp thoại Lưu thành</summary>
+        public string LastDownloadFolder { get; set; } = string.Empty;
+
+        public string GetDownloadFolder()
+            => string.IsNullOrWhiteSpace(DownloadFolder)
+                ? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")
+                : DownloadFolder;
+
         /// <summary>Thư mục lưu ảnh chụp (rỗng = Ảnh\ChatWorkspacePro)</summary>
         public string ScreenshotFolder { get; set; } = string.Empty;
         /// <summary>Lần báo trùng phím tắt gần nhất (để không báo lại mỗi lần mở ứng dụng)</summary>

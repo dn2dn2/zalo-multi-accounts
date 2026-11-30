@@ -74,6 +74,15 @@ namespace ZaloMultiWorkspace.Views
                 }
             };
 
+            // Tải file từ đoạn chat: hỏi nơi lưu hoặc lưu thẳng vào thư mục đã chọn, báo khi tải xong
+            ViewModel.SessionManager.DownloadPathResolver = ResolveDownloadPath;
+            ViewModel.SessionManager.OnDownloadFinished += (profile, path, ok, bytes) =>
+            {
+                string name = Path.GetFileName(path);
+                string detail = ok ? $"Đã tải xong · {FormatSize(bytes)}" : "Tải không thành công hoặc đã hủy";
+                EnsureToast().ShowToast(new ToastRequest(profile, name, detail, null, false, FilePath: path, IsError: !ok));
+            };
+
             // Thông báo tin nhắn kiểu Zalo PC ở góc màn hình
             ViewModel.OnToastRequested += req => EnsureToast().ShowToast(req);
             ViewModel.SessionManager.OnNotificationAvatar += (profile, sender, dataUrl) =>
@@ -95,6 +104,78 @@ namespace ZaloMultiWorkspace.Views
             TrayIcon.ShowBalloonTip(title, message, icon);
         }
 
+        // ================= Tải file =================
+        /// <summary>Nơi lưu file tải từ đoạn chat theo cài đặt; null = người dùng hủy</summary>
+        private string? ResolveDownloadPath(ZaloAccountProfile profile, string suggestedName)
+        {
+            var settings = ViewModel.DatabaseService.GetSettings();
+            string safeName = SanitizeFileName(suggestedName);
+
+            if (settings.AskWhereToSaveDownloads)
+            {
+                string initial = Directory.Exists(settings.LastDownloadFolder) ? settings.LastDownloadFolder : settings.GetDownloadFolder();
+                string ext = Path.GetExtension(safeName);
+                var dlg = new Microsoft.Win32.SaveFileDialog
+                {
+                    Title = $"Lưu file từ {profile.PlatformName} [{profile.DisplayName}]",
+                    FileName = safeName,
+                    InitialDirectory = initial,
+                    Filter = string.IsNullOrEmpty(ext) ? "Tất cả các file (*.*)|*.*" : $"File {ext.TrimStart('.').ToUpperInvariant()} (*{ext})|*{ext}|Tất cả các file (*.*)|*.*",
+                    AddExtension = !string.IsNullOrEmpty(ext),
+                    OverwritePrompt = true
+                };
+                bool ok = IsVisible ? dlg.ShowDialog(this) == true : dlg.ShowDialog() == true;
+                if (!ok)
+                    return null;
+                string folder = Path.GetDirectoryName(dlg.FileName) ?? string.Empty;
+                if (folder != settings.LastDownloadFolder)
+                {
+                    settings.LastDownloadFolder = folder;
+                    ViewModel.DatabaseService.SaveSettings(settings);
+                }
+                return dlg.FileName;
+            }
+
+            string dir = settings.GetDownloadFolder();
+            if (settings.DownloadSubfolderPerAccount)
+                dir = Path.Combine(dir, SanitizeFileName(profile.DisplayName));
+            Directory.CreateDirectory(dir);
+            return UniquePath(Path.Combine(dir, safeName));
+        }
+
+        private static string SanitizeFileName(string name)
+        {
+            foreach (char c in Path.GetInvalidFileNameChars())
+                name = name.Replace(c, '_');
+            name = name.Trim().TrimEnd('.');
+            return string.IsNullOrEmpty(name) ? "tep-tai-ve" : name;
+        }
+
+        /// <summary>Trùng tên thì thêm số: BanVe (1).pdf, BanVe (2).pdf...</summary>
+        private static string UniquePath(string path)
+        {
+            if (!File.Exists(path))
+                return path;
+            string dir = Path.GetDirectoryName(path) ?? string.Empty;
+            string name = Path.GetFileNameWithoutExtension(path);
+            string ext = Path.GetExtension(path);
+            for (int i = 1; ; i++)
+            {
+                string candidate = Path.Combine(dir, $"{name} ({i}){ext}");
+                if (!File.Exists(candidate))
+                    return candidate;
+            }
+        }
+
+        private static string FormatSize(long bytes)
+        {
+            var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+            if (bytes >= 1024L * 1024 * 1024) return (bytes / 1024d / 1024 / 1024).ToString("0.##", vi) + " GB";
+            if (bytes >= 1024L * 1024) return (bytes / 1024d / 1024).ToString("0.#", vi) + " MB";
+            if (bytes >= 1024) return (bytes / 1024d).ToString("0", vi) + " KB";
+            return bytes + " B";
+        }
+
         /// <summary>Thông báo thử (nút "Thử" trong Cài đặt > Thông báo)</summary>
         public void ShowTestToast(bool hideContent)
         {
@@ -111,6 +192,13 @@ namespace ZaloMultiWorkspace.Views
                 _toast = new ToastWindow();
                 _toast.Clicked += async r =>
                 {
+                    if (r.IsFile)
+                    {
+                        // Bấm thẻ tải file = mở file
+                        if (!r.IsError && r.FilePath != null)
+                            ToastWindow.OpenPath(r.FilePath, selectInFolder: false);
+                        return;
+                    }
                     RestoreFromTray();
                     if (!ViewModel.IsLocked && !r.IsTest)
                         await ViewModel.JumpToChatAsync(r.Profile, r.Sender);
